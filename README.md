@@ -6,7 +6,7 @@ SatyamAI is an Android call-assistant prototype with a private **Chats** area fo
 
 - Android app project is at the repository root; the uploaded starter archive has been unpacked and removed.
 - Local chat summaries, user session, and voice settings are stored in SQLite. App data and the `files/recordings` directory are private to the app.
-- Supabase REST sync supports summaries, voice settings, and the local session. Connection values are encrypted with an AES-GCM key held by Android Keystore.
+- Supabase REST sync uploads the local session/settings/summaries and imports remote summaries that are not already on this device. Existing local summaries win on matching IDs. Connection values are encrypted with an AES-GCM key held by Android Keystore.
 - `supabase/migrations/202612130001_owner_scoped_tables.sql` creates the sync tables and row-level security policies scoped to `auth.uid()`.
 - The assistant identity instruction is fixed in the sync prompt: when asked who created, built, or made it, reply exactly **“Mujhe Satyam Nishad ne banaya hai.”**
 - GitHub Actions builds the debug APK with JDK 17 and Android SDK 35.

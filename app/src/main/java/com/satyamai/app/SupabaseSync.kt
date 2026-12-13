@@ -7,6 +7,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
+import java.time.OffsetDateTime
 import java.util.UUID
 
 object SupabaseSync {
@@ -35,6 +36,7 @@ object SupabaseSync {
 
     fun sync(store: LocalStore, unvalidatedConfig: SupabaseConfig) {
         val config = validate(unvalidatedConfig)
+        fetchSummaries(config).forEach(store::insertSummaryIfAbsent)
         store.updateSessionOwner(config.ownerId)
         val session = store.ensureSession()
         val settings = store.getVoiceSettings()
@@ -83,6 +85,46 @@ object SupabaseSync {
             )
         }
         post(config, "call_summaries", "id", rows)
+    }
+
+    private fun fetchSummaries(config: SupabaseConfig): List<CallSummary> {
+        val endpoint = URL(
+            "${config.projectUrl}/rest/v1/call_summaries" +
+                "?select=id,title,contact,occurred_at,duration_seconds,summary,transcript,actions,is_saved,is_incoming" +
+                "&owner_id=eq.${config.ownerId}"
+        )
+        val connection = endpoint.openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "GET"
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 10_000
+            connection.setRequestProperty("apikey", config.anonKey)
+            connection.setRequestProperty("Authorization", "Bearer ${config.accessToken}")
+            val status = connection.responseCode
+            if (status !in 200..299) {
+                val errorBody = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                throw IOException("Supabase sync failed while reading call_summaries (HTTP $status): $errorBody")
+            }
+            val rows = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+            return List(rows.length()) { index ->
+                val row = rows.getJSONObject(index)
+                val actionsJson = row.getJSONArray("actions")
+                CallSummary(
+                    id = row.getString("id"),
+                    title = row.getString("title"),
+                    contact = row.getString("contact"),
+                    occurredAt = OffsetDateTime.parse(row.getString("occurred_at")).toInstant().toEpochMilli(),
+                    durationSeconds = row.getInt("duration_seconds"),
+                    summary = row.getString("summary"),
+                    transcript = row.getString("transcript"),
+                    actions = List(actionsJson.length()) { actionIndex -> actionsJson.getString(actionIndex) },
+                    isSaved = row.getBoolean("is_saved"),
+                    isIncoming = row.getBoolean("is_incoming")
+                )
+            }
+        } finally {
+            connection.disconnect()
+        }
     }
 
     private fun post(config: SupabaseConfig, table: String, conflictColumn: String, rows: JSONArray) {

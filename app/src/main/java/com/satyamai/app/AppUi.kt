@@ -125,7 +125,10 @@ fun SatyamAIApp(
         onSync(config) { result ->
             isSyncing = false
             syncMessage = result.fold(
-                onSuccess = { "Sync complete. Your data remains protected by owner-scoped policies." },
+                onSuccess = {
+                    refreshSummaries()
+                    "Sync complete. Your data remains protected by owner-scoped policies."
+                },
                 onFailure = { it.message ?: "Supabase sync failed." }
             )
         }

@@ -210,6 +210,26 @@ class LocalStore(context: Context) : SQLiteOpenHelper(context, "satyamai.db", nu
         return item
     }
 
+    fun insertSummaryIfAbsent(item: CallSummary) {
+        writableDatabase.insertWithOnConflict(
+            "call_summaries",
+            null,
+            ContentValues().apply {
+                put("id", item.id)
+                put("title", item.title)
+                put("contact", item.contact)
+                put("occurred_at", item.occurredAt)
+                put("duration_seconds", item.durationSeconds)
+                put("summary", item.summary)
+                put("transcript", item.transcript)
+                put("actions", JSONArray(item.actions).toString())
+                put("is_saved", if (item.isSaved) 1 else 0)
+                put("is_incoming", if (item.isIncoming) 1 else 0)
+            },
+            SQLiteDatabase.CONFLICT_IGNORE
+        )
+    }
+
     fun updateSummary(item: CallSummary) {
         writableDatabase.update(
             "call_summaries",
